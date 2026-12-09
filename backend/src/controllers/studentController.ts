@@ -2,6 +2,8 @@ import { Response } from 'express';
 import { Student } from '../models/Student.js';
 import { User } from '../models/User.js';
 import { Guardian } from '../models/Guardian.js';
+import { Class } from '../models/Class.js';
+import { Attendance } from '../models/Attendance.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { uploadBufferToCloudinary } from '../config/cloudinary.js';
 import bcrypt from 'bcryptjs';
@@ -449,7 +451,16 @@ export const deleteStudent = async (req: AuthRequest, res: Response): Promise<vo
       res.status(404).json({ message: 'Student not found' });
       return;
     }
-    
+
+    // Remove the login account and every list the student appears in.
+    // Payment records are deliberately kept for the school's accounts.
+    await Promise.all([
+      User.findByIdAndDelete(student.userId),
+      Class.updateMany({ students: student._id }, { $pull: { students: student._id } }),
+      Guardian.updateMany({ students: student._id }, { $pull: { students: student._id } }),
+      Attendance.updateMany({}, { $pull: { present: student._id, absent: student._id } }),
+    ]);
+
     res.json({ message: 'Student deleted successfully' });
   } catch (error: any) {
     res.status(500).json({ message: 'Server error', error: error.message });

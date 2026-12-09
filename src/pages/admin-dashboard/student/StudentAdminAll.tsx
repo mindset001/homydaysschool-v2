@@ -1,5 +1,9 @@
 import React, { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast, ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import { deleteStudent } from "../../../services/api/calls/deleteApis";
+import { getRole } from "../../../utils/authTokens";
 import { useNavigate } from "react-router-dom";
 import { getAllStudents } from "../../../services/api/calls/getApis";
 import Loader from "../../../shared/Loader";
@@ -73,6 +77,39 @@ const StudentAdminAll: React.FC = () => {
     });
   }, [students, search, classFilter, genderFilter]);
 
+  const isAdmin = getRole() === "admin";
+  const queryClient = useQueryClient();
+  const deleteMutation = useMutation({
+    mutationFn: deleteStudent,
+    onSuccess: () => {
+      toast.success("Student deleted successfully!");
+      queryClient.invalidateQueries({ queryKey: ["allStudents"] });
+      queryClient.invalidateQueries({ queryKey: ["classStudents"] });
+      queryClient.invalidateQueries({ queryKey: ["classPayments"] });
+      queryClient.invalidateQueries({ queryKey: ["classStat"] });
+    },
+    onError: () => toast.error("Failed to delete student"),
+  });
+
+  const openStudent = (student: Student) =>
+    navigate(`/dashboard/student/${student.class.toLowerCase()}/${student._id}`);
+
+  const deleteButton = (student: Student, name: string) => (
+    <button
+      type="button"
+      disabled={deleteMutation.isPending}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (window.confirm(`Delete ${name} (${student.studentId})? This cannot be undone.`)) {
+          deleteMutation.mutate(student._id);
+        }
+      }}
+      className="px-3 py-1 text-xs font-medium text-red-600 border border-red-300 rounded-lg hover:bg-red-50 disabled:opacity-40"
+    >
+      Delete
+    </button>
+  );
+
   const exportCSV = () => {
     const headers = ["Student ID", "First Name", "Last Name", "Email", "Class", "Gender", "Phone", "Father's Name", "Mother's Name"];
     const rows = filtered.map((s) => [
@@ -98,6 +135,7 @@ const StudentAdminAll: React.FC = () => {
 
   return (
     <div className="p-4 md:p-6 font-Poppins min-h-screen">
+      <ToastContainer />
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -183,6 +221,7 @@ const StudentAdminAll: React.FC = () => {
                   <th className="px-4 py-3 font-semibold">Gender</th>
                   <th className="px-4 py-3 font-semibold">Guardian Contact</th>
                   <th className="px-4 py-3 font-semibold">Email</th>
+                  {isAdmin && <th className="px-4 py-3 font-semibold">Action</th>}
                 </tr>
               </thead>
               <tbody>
@@ -193,7 +232,7 @@ const StudentAdminAll: React.FC = () => {
                     <tr
                       key={student._id}
                       className={`border-b border-gray-100 hover:bg-[#f0fafb] transition-colors cursor-pointer ${idx % 2 === 0 ? "bg-white" : "bg-gray-50"}`}
-                      onClick={() => navigate(`/dashboard/student/${student._id}`)}
+                      onClick={() => openStudent(student)}
                     >
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
@@ -214,6 +253,7 @@ const StudentAdminAll: React.FC = () => {
                       </td>
                       <td className="px-4 py-3 text-gray-700">{contact}</td>
                       <td className="px-4 py-3 text-gray-500 text-xs">{student.userId?.email ?? "—"}</td>
+                      {isAdmin && <td className="px-4 py-3">{deleteButton(student, fullName)}</td>}
                     </tr>
                   );
                 })}
@@ -229,7 +269,7 @@ const StudentAdminAll: React.FC = () => {
               return (
                 <div
                   key={student._id}
-                  onClick={() => navigate(`/dashboard/student/${student._id}`)}
+                  onClick={() => openStudent(student)}
                   className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm flex items-center gap-4 cursor-pointer active:bg-gray-50"
                 >
                   <img
@@ -250,6 +290,7 @@ const StudentAdminAll: React.FC = () => {
                     </div>
                     <p className="text-xs text-gray-500 mt-1">{contact}</p>
                   </div>
+                  {isAdmin && deleteButton(student, fullName)}
                 </div>
               );
             })}

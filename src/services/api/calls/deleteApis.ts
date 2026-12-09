@@ -35,3 +35,8 @@ export const deleteClassFee = async (id: string) => {
   const response = await apiClient.delete(`class-fees/${id}`);
   return response.data;
 };
+
+export const deleteStudent = async (id: string | number) => {
+  const response = await apiClient.delete(`students/${id}`);
+  return response.data;
+};

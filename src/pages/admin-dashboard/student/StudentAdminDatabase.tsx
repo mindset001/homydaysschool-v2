@@ -12,7 +12,8 @@ import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import Loader from "../../../shared/Loader";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { deleteData } from "../../../services/api/calls/deleteApis";
+import { deleteStudent } from "../../../services/api/calls/deleteApis";
+import { getRole } from "../../../utils/authTokens";
 import { getStudentsId } from "../../../services/api/calls/getApis";
 import { calculateAge, capitaliseCase } from "../../../utils/regex";
 import { updateStudent } from "../../../services/api/calls/updateApis";
@@ -95,7 +96,6 @@ const StudentAdminDatabase: React.FC = () => {
     toast: contextToast,
     studentData,
     className,
-    classNameID,
     editable,
     setEditable,
     isClassLoading,
@@ -266,13 +266,15 @@ const StudentAdminDatabase: React.FC = () => {
   const queryClient = useQueryClient();
 
   const deleteMutation = useMutation({
-    mutationFn: (variables: { id: string | number; studentid: string | number }) =>
-      deleteData(variables),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["classStudents"] });
-      queryClient.invalidateQueries({ queryKey: ["classStat"] });
+    mutationFn: deleteStudent,
+    onSuccess: (_data, deletedId) => {
       contextToast.success("Student deleted successfully!");
-      navigate(-1);
+      navigate(`/dashboard/student/${className}`);
+      queryClient.removeQueries({ queryKey: ["classStudents", deletedId] });
+      queryClient.invalidateQueries({ queryKey: ["classStudents"] });
+      queryClient.invalidateQueries({ queryKey: ["classPayments"] });
+      queryClient.invalidateQueries({ queryKey: ["allStudents"] });
+      queryClient.invalidateQueries({ queryKey: ["classStat"] });
     },
     onError: (error) => {
       console.error("Error deleting student: ", error);
@@ -1205,23 +1207,25 @@ const StudentAdminDatabase: React.FC = () => {
                 } ${isUpdating ? "cursor-not-allowed" : "cursor-auto"}`}
                 value={isUpdating ? "Updating..." : "Update"}
               />
-              <input
-                type="button"
-                disabled={isDeleting}
-                onClick={() => {
-                  deleteMutation.mutate({
-                    id: classNameID,
-                    studentid: newStudentData.id,
-                  });
-                  // if (isSuccess) {
-                  //   alert("Deleted");
-                  // }
-                }}
-                className={`mr-[8px] rounded-[15px] bg-[red] py-[2px] px-[12px] ${
-                  editable ? "hidden" : "block"
-                } ${isDeleting ? "cursor-not-allowed" : "cursor-default"}`}
-                value={isDeleting ? "Deleting..." : "Delete"}
-              />
+              {getRole() === "admin" && (
+                <input
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `Delete ${newStudentData.last_name} ${newStudentData.first_name}? This cannot be undone.`
+                      )
+                    ) {
+                      deleteMutation.mutate(newStudentData.id);
+                    }
+                  }}
+                  className={`mr-[8px] rounded-[15px] bg-[red] py-[2px] px-[12px] ${
+                    editable ? "hidden" : "block"
+                  } ${isDeleting ? "cursor-not-allowed" : "cursor-pointer"}`}
+                  value={isDeleting ? "Deleting..." : "Delete"}
+                />
+              )}
               <input
                 type="button"
                 onClick={() => { setShowResetModal(true); setResetPassword(""); setResetConfirm(""); setResetError(""); }}
