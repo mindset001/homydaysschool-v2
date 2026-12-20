@@ -80,6 +80,10 @@ export const getAllStudents = () => {
   return apiClient.get(`students/`);
 };
 
+export const getStudentDirectory = () => {
+  return apiClient.get(`students/directory`);
+};
+
 export const getStudentsId = (id: number | string) => {
   return apiClient.get(`students/${id}`);
 };

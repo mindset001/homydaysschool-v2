@@ -358,6 +358,42 @@ export const adminResetPassword = async (req: Request, res: Response): Promise<v
   }
 };
 
+export const adminResetClassPasswords = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const requestingUser = (req as any).user;
+    if (!requestingUser || requestingUser.role !== 'admin') {
+      res.status(403).json({ message: 'Only admins can reset passwords' });
+      return;
+    }
+
+    const { className } = req.body;
+    if (!className || typeof className !== 'string') {
+      res.status(400).json({ message: 'className is required' });
+      return;
+    }
+
+    const students = await Student.find({ class: className }, 'userId');
+    const userIds = students.map((s) => s.userId).filter(Boolean);
+    if (userIds.length === 0) {
+      res.status(404).json({ message: `No students found in ${className}` });
+      return;
+    }
+
+    const hashed = await hashPassword('Student@123');
+    const result = await User.updateMany(
+      { _id: { $in: userIds } },
+      { $set: { password: hashed }, $unset: { refreshToken: '' } }
+    );
+
+    res.json({
+      message: `Reset ${result.modifiedCount} student password(s) in ${className} to default`,
+      count: result.modifiedCount,
+    });
+  } catch (error: any) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
 export const testCredentials = async (req: Request, res: Response): Promise<void> => {
   try {
     const { email, password } = req.body;

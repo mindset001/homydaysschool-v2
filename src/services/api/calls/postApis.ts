@@ -5,6 +5,10 @@ export const changePassword = (data: { currentPassword: string; newPassword: str
   return apiClient.post(`auth/change-password`, data);
 };
 
+export const adminResetClassPasswords = (data: { className: string }) => {
+  return apiClient.post(`auth/admin/reset-class-passwords`, data);
+};
+
 export const adminResetPassword = (data: { targetType: 'student' | 'staff'; targetId: string; newPassword?: string; useDefault?: boolean }) => {
   return apiClient.post(`auth/admin/reset-password`, data);
 };

@@ -20,6 +20,18 @@ export const getAllStudents = async (req: AuthRequest, res: Response): Promise<v
   }
 };
 
+// Lightweight list (no guardian populate / documents) for pickers such as password reset
+export const getStudentDirectory = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const students = await Student.find({}, 'studentId class userId')
+      .populate('userId', 'firstName lastName email')
+      .lean();
+    res.json({ students });
+  } catch (error: any) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
 export const getStudentById = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;

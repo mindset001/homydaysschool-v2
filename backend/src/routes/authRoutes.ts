@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { register, login, guardianLogin, refreshToken, logout, testCredentials, changePassword, adminResetPassword } from '../controllers/authController.js';
+import { register, login, guardianLogin, refreshToken, logout, testCredentials, changePassword, adminResetPassword, adminResetClassPasswords } from '../controllers/authController.js';
 import { body, validationResult } from 'express-validator';
 import { Request, Response, NextFunction } from 'express';
 import { authenticate } from '../middleware/auth.js';
@@ -50,10 +50,21 @@ router.post(
   [
     body('targetType').isIn(['student', 'staff']).withMessage('targetType must be student or staff'),
     body('targetId').notEmpty().withMessage('targetId is required'),
-    body('newPassword').isLength({ min: 6 }).withMessage('New password must be at least 6 characters'),
+    body('useDefault').optional().isBoolean(),
+    body('newPassword')
+      .if(body('useDefault').not().equals('true'))
+      .isLength({ min: 6 })
+      .withMessage('New password must be at least 6 characters'),
   ],
   handleValidationErrors,
   adminResetPassword
+);
+router.post(
+  '/admin/reset-class-passwords',
+  authenticate,
+  [body('className').notEmpty().withMessage('className is required')],
+  handleValidationErrors,
+  adminResetClassPasswords
 );
 router.post(
   '/change-password',

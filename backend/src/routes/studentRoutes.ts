@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getAllStudents,
+  getStudentDirectory,
   getStudentById,
   createStudent,
   updateStudent,
@@ -24,6 +25,7 @@ router.post('/promote', authorize('admin'), promoteStudents);
 // Carried balance (previous-term outstanding) — must be before /:id
 router.patch('/:id/carried-balance', authorize('admin'), updateCarriedBalance);
 
+router.get('/directory', authorize('admin'), getStudentDirectory);
 router.get('/', authorize('admin', 'staff'), getAllStudents);
 router.get('/:id', authorize('admin', 'staff', 'student', 'guardian'), getStudentById);
 router.post('/', authorize('admin'), upload.single('image'), createStudent);

@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Loader from "../../shared/Loader";
-import { getAllStudents, getStaffs } from "../../services/api/calls/getApis";
-import { adminResetPassword } from "../../services/api/calls/postApis";
+import { getStudentDirectory, getStaffs } from "../../services/api/calls/getApis";
+import { adminResetPassword, adminResetClassPasswords } from "../../services/api/calls/postApis";
 import { showErrorToast, showSuccessToast } from "../../shared/ToastNotification";
 
 type Tab = "staff" | "student";
@@ -16,16 +16,23 @@ interface Row {
 const PasswordReset: React.FC = () => {
   const [tab, setTab] = useState<Tab>("staff");
   const [search, setSearch] = useState("");
+  const [classFilter, setClassFilter] = useState("");
   const [pendingId, setPendingId] = useState<string | null>(null);
 
-  const staffQ = useQuery({ queryKey: ["pwreset-staff"], queryFn: getStaffs });
-  const studentQ = useQuery({ queryKey: ["pwreset-students"], queryFn: getAllStudents });
+  const staffQ = useQuery({ queryKey: ["pwreset-staff"], queryFn: getStaffs, staleTime: 1000 * 60 * 2 });
+  const studentQ = useQuery({ queryKey: ["studentDirectory"], queryFn: getStudentDirectory, staleTime: 1000 * 60 * 2 });
+
+  const classOptions: string[] = useMemo(() => {
+    const list: any[] = studentQ.data?.data?.students ?? [];
+    return Array.from(new Set(list.map((s) => s.class).filter(Boolean))).sort() as string[];
+  }, [studentQ.data]);
 
   const rows: Row[] = useMemo(() => {
     const list: any[] =
       (tab === "staff" ? staffQ.data?.data?.staff : studentQ.data?.data?.students) ?? [];
     const q = search.trim().toLowerCase();
     return list
+      .filter((x) => tab === "staff" || !classFilter || x.class === classFilter)
       .map((x) => ({
         id: x._id as string,
         name: `${x.userId?.firstName ?? ""} ${x.userId?.lastName ?? ""}`.trim(),
@@ -36,7 +43,7 @@ const PasswordReset: React.FC = () => {
       }))
       .filter((r) => !q || r.name.toLowerCase().includes(q) || r.sub.toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [tab, search, staffQ.data, studentQ.data]);
+  }, [tab, search, classFilter, staffQ.data, studentQ.data]);
 
   const mutation = useMutation({
     mutationFn: adminResetPassword,
@@ -46,13 +53,32 @@ const PasswordReset: React.FC = () => {
     onSettled: () => setPendingId(null),
   });
 
+  const classMutation = useMutation({
+    mutationFn: adminResetClassPasswords,
+    onSuccess: (res: any) => showSuccessToast(res?.data?.message || "Class passwords reset"),
+    onError: (err: any) =>
+      showErrorToast(err?.response?.data?.message || "Failed to reset class passwords."),
+  });
+
+  const handleResetClass = () => {
+    if (!classFilter) return;
+    if (
+      !window.confirm(
+        `Reset the password of ALL students in ${classFilter} to the default (Student@123)?`
+      )
+    )
+      return;
+    classMutation.mutate({ className: classFilter });
+  };
+
   const handleReset = (row: Row) => {
     if (!window.confirm(`Reset ${row.name}'s password to the default?`)) return;
     setPendingId(row.id);
     mutation.mutate({ targetType: tab, targetId: row.id, useDefault: true });
   };
 
-  const loading = tab === "staff" ? staffQ.isLoading : studentQ.isLoading;
+  const activeQ = tab === "staff" ? staffQ : studentQ;
+  const loading = activeQ.isLoading;
 
   return (
     <div className="p-4 md:p-6 max-w-3xl">
@@ -82,6 +108,34 @@ const PasswordReset: React.FC = () => {
         ))}
       </div>
 
+      {tab === "student" && (
+        <div className="flex flex-wrap gap-2 mb-3">
+          <select
+            value={classFilter}
+            onChange={(e) => setClassFilter(e.target.value)}
+            className="border rounded-md px-3 py-2 text-sm"
+          >
+            <option value="">All classes</option>
+            {classOptions.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <button
+            onClick={handleResetClass}
+            disabled={!classFilter || classMutation.isPending}
+            className="text-sm px-4 py-2 rounded-md bg-[#F97316] text-white disabled:opacity-40"
+          >
+            {classMutation.isPending
+              ? "Resetting..."
+              : classFilter
+              ? `Reset all in ${classFilter}`
+              : "Select a class to reset all"}
+          </button>
+        </div>
+      )}
+
       <input
         value={search}
         onChange={(e) => setSearch(e.target.value)}
@@ -91,6 +145,10 @@ const PasswordReset: React.FC = () => {
 
       {loading ? (
         <Loader />
+      ) : activeQ.isError ? (
+        <p className="text-sm text-red-600">
+          Failed to load {tab === "staff" ? "staff" : "students"}. Check that the backend is running and try again.
+        </p>
       ) : rows.length === 0 ? (
         <p className="text-sm text-gray-500">No results.</p>
       ) : (
