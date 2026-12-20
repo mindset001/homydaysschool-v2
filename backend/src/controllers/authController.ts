@@ -311,9 +311,9 @@ export const adminResetPassword = async (req: Request, res: Response): Promise<v
       return;
     }
 
-    const { targetType, targetId, newPassword } = req.body;
+    const { targetType, targetId, newPassword, useDefault } = req.body;
 
-    if (!newPassword || newPassword.length < 6) {
+    if (!useDefault && (!newPassword || newPassword.length < 6)) {
       res.status(400).json({ message: 'New password must be at least 6 characters' });
       return;
     }
@@ -341,10 +341,18 @@ export const adminResetPassword = async (req: Request, res: Response): Promise<v
     const user = await User.findById(userDocId);
     if (!user) { res.status(404).json({ message: 'User account not found' }); return; }
 
-    user.password = await hashPassword(newPassword);
+    let passwordToSet: string = newPassword;
+    if (useDefault) {
+      // Defaults mirror account creation: staff -> phone number (fallback Staff@123), student -> Student@123
+      passwordToSet =
+        targetType === 'staff' ? user.phoneNumber || 'Staff@123' : 'Student@123';
+      user.refreshToken = undefined; // force re-login with the default password
+    }
+
+    user.password = await hashPassword(passwordToSet);
     await user.save();
 
-    res.json({ message: `Password reset successfully for ${user.firstName} ${user.lastName}` });
+    res.json({ message: `Password ${useDefault ? 'reset to default' : 'reset successfully'} for ${user.firstName} ${user.lastName}` });
   } catch (error: any) {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
