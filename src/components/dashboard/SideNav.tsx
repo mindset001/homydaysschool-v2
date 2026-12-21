@@ -129,38 +129,42 @@ const SideNav: React.FC<SideNavProps> = ({ mobileToggle, setMobileToggle }) => {
       text: "Subjects",
       // only admins should see subject management
       roles: ["admin"],
-      perm: "classes",
+      perm: "subjects",
     },
     {
       item: <CalendarSVG />,
       to: "calendar",
       text: "Calendar",
       roles: ["admin", "staff", "guardian"],
+      perm: "calendar",
     },
     {
       item: <ChatSVG />, // chat icon already imported earlier if needed
       to: "chat",
       text: "Chat",
       roles: ["admin", "staff", "guardian"],
+      perm: "chat",
     },
     {
       item: <TuitionSVG />,
       to: "tuition",
       text: "Tuition",
       roles: ["admin"], //Removed staff and guardian
-      perm: "fees",
+      perm: "tuition",
     },
     {
       item: <TimetableSVG />,
       to: "timetable",
       text: "Timetable",
       roles: ["admin", "staff", "guardian"],
+      perm: "timetable",
     },
     {
       item: <AttendanceSVG />,
       to: "attendance",
       text: "Attendance",
       roles: ["admin", "staff"],
+      perm: "attendance",
     },
     {
       item: (
@@ -172,6 +176,7 @@ const SideNav: React.FC<SideNavProps> = ({ mobileToggle, setMobileToggle }) => {
       to: "assignments",
       text: "Assignments",
       roles: ["admin", "staff", "guardian"],
+      perm: "assignments",
     },
     {
       item: (
@@ -184,6 +189,7 @@ const SideNav: React.FC<SideNavProps> = ({ mobileToggle, setMobileToggle }) => {
       to: "quizzes",
       text: "Quizzes",
       roles: ["admin", "staff", "guardian"],
+      perm: "quizzes",
     },
     {
       item: (
@@ -194,6 +200,7 @@ const SideNav: React.FC<SideNavProps> = ({ mobileToggle, setMobileToggle }) => {
       to: role === "guardian" ? "weekly-reviews-guardian" : "weekly-reviews",
       text: "Weekly Reviews",
       roles: ["admin", "staff", "guardian"],
+      perm: "weeklyReviews",
     },
     {
       item: <ResultsSVG />,
@@ -207,7 +214,7 @@ const SideNav: React.FC<SideNavProps> = ({ mobileToggle, setMobileToggle }) => {
       to: "contact-messages",
       text: "Enquiries",
       roles: ["admin"],
-      perm: "enrollment",
+      perm: "enquiries",
     },
     {
       item: <GuardianSVG />,
@@ -228,14 +235,14 @@ const SideNav: React.FC<SideNavProps> = ({ mobileToggle, setMobileToggle }) => {
       to: "class-fees",
       text: "Class Fees",
       roles: ["admin"],
-      perm: "fees",
+      perm: "classFees",
     },
     {
       item: <PromotionSVG />,
       to: "student-promotion",
       text: "Promote",
       roles: ["admin"],
-      perm: "students",
+      perm: "promotion",
     },
     {
       item: (
