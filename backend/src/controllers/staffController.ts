@@ -8,7 +8,7 @@ import bcrypt from 'bcryptjs';
 export const getAllStaff = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const staff = await Staff.find()
-      .populate('userId', 'firstName lastName email phoneNumber profileImage');
+      .populate('userId', 'firstName lastName email phoneNumber profileImage role');
     
     res.json({ staff });
   } catch (error: any) {

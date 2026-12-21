@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth.js';
 import { User } from '../models/User.js';
+import { Staff } from '../models/Staff.js';
 import { hashPassword } from '../utils/password.js';
 import { PERMISSION_AREAS, PERMISSION_KEYS } from '../utils/permissions.js';
 
@@ -26,7 +27,9 @@ export const listPermissionAreas = (_req: AuthRequest, res: Response) => {
 
 export const listAdmins = async (_req: AuthRequest, res: Response) => {
   const admins = await User.find({ role: 'admin' }).sort({ createdAt: 1 }).lean();
-  res.json({ admins: admins.map(present) });
+  const staffDocs = await Staff.find({ userId: { $in: admins.map((a: any) => a._id) } }, 'userId').lean();
+  const staffUserIds = new Set(staffDocs.map((s: any) => String(s.userId)));
+  res.json({ admins: admins.map((a: any) => ({ ...present(a), isConvertedStaff: staffUserIds.has(String(a._id)) })) });
 };
 
 export const createAdmin = async (req: AuthRequest, res: Response) => {
@@ -101,4 +104,51 @@ export const resetAdminPassword = async (req: AuthRequest, res: Response) => {
   user.refreshToken = undefined;
   await user.save();
   res.json({ message: 'Password reset' });
+};
+
+/** Turn an existing staff account into a limited admin (same email and password). */
+export const convertStaffToAdmin = async (req: AuthRequest, res: Response) => {
+  const { staffId, adminTitle, permissions } = req.body;
+  const staff = await Staff.findById(staffId);
+  if (!staff) {
+    res.status(404).json({ message: 'Staff not found' });
+    return;
+  }
+  const user = await User.findById(staff.userId);
+  if (!user) {
+    res.status(404).json({ message: 'Staff account not found' });
+    return;
+  }
+  if (user.role !== 'staff') {
+    res.status(400).json({ message: 'This account is not a staff account' });
+    return;
+  }
+  user.role = 'admin';
+  user.adminLevel = 'limited';
+  user.adminTitle = adminTitle || 'Admin';
+  user.permissions = cleanPermissions(permissions);
+  user.refreshToken = undefined; // force a fresh login so their token carries the admin role
+  await user.save();
+  res.json({ message: 'Staff converted to admin', admin: present(user) });
+};
+
+/** Turn a converted staff admin back into a normal staff account. */
+export const revertAdminToStaff = async (req: AuthRequest, res: Response) => {
+  const user = await User.findOne({ _id: req.params.id, role: 'admin' });
+  if (!user || user.adminLevel === 'super') {
+    res.status(404).json({ message: 'Admin not found' });
+    return;
+  }
+  const staff = await Staff.findOne({ userId: user._id });
+  if (!staff) {
+    res.status(400).json({ message: 'This admin has no staff record to go back to' });
+    return;
+  }
+  user.role = 'staff';
+  user.adminLevel = undefined;
+  user.adminTitle = undefined;
+  user.permissions = undefined;
+  user.refreshToken = undefined;
+  await user.save();
+  res.json({ message: 'Reverted to staff' });
 };

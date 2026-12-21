@@ -3,17 +3,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Loader from "../../shared/Loader";
 import { showErrorToast, showSuccessToast } from "../../shared/ToastNotification";
 import { getUser } from "../../utils/authTokens";
+import { getStaffs } from "../../services/api/calls/getApis";
 import {
   AdminAccount,
   PermissionArea,
+  convertStaffToAdmin,
   createAdminAccount,
+  revertAdminToStaff,
   getAdmins,
   getPermissionAreas,
   resetAdminAccountPassword,
   updateAdminAccount,
 } from "../../services/api/calls/adminApis";
 
-const emptyForm = { firstName: "", lastName: "", email: "", password: "", adminTitle: "", permissions: [] as string[] };
+const emptyForm = { firstName: "", lastName: "", email: "", password: "", adminTitle: "", phoneNumber: "", permissions: [] as string[] };
 
 const PermissionPicker: React.FC<{
   areas: PermissionArea[];
@@ -47,6 +50,10 @@ const AdminManagement: React.FC = () => {
 
   const areasQ = useQuery({ queryKey: ["admin-areas"], queryFn: getPermissionAreas, enabled: isSuper });
   const adminsQ = useQuery({ queryKey: ["admins"], queryFn: getAdmins, enabled: isSuper });
+  const staffQ = useQuery({ queryKey: ["admin-pick-staff"], queryFn: getStaffs, enabled: isSuper, staleTime: 1000 * 60 * 2 });
+  const staffList: any[] = staffQ.data?.data?.staff ?? [];
+  const [mode, setMode] = useState<"new" | "convert">("new");
+  const [staffPick, setStaffPick] = useState("");
   const areas: PermissionArea[] = areasQ.data?.data?.areas ?? [];
   const admins: AdminAccount[] = adminsQ.data?.data?.admins ?? [];
 
@@ -60,7 +67,21 @@ const AdminManagement: React.FC = () => {
 
   const createM = useMutation({
     mutationFn: createAdminAccount,
-    onSuccess: () => { showSuccessToast("Admin account created"); setForm(emptyForm); refresh(); },
+    onSuccess: () => { showSuccessToast("Admin account created"); setForm(emptyForm); setStaffPick(""); refresh(); },
+    onError: onErr,
+  });
+  const convertM = useMutation({
+    mutationFn: convertStaffToAdmin,
+    onSuccess: () => {
+      showSuccessToast("Staff converted to admin. They must log in again.");
+      setForm(emptyForm); setStaffPick(""); refresh();
+      qc.invalidateQueries({ queryKey: ["admin-pick-staff"] });
+    },
+    onError: onErr,
+  });
+  const revertM = useMutation({
+    mutationFn: revertAdminToStaff,
+    onSuccess: () => { showSuccessToast("Reverted to staff"); refresh(); qc.invalidateQueries({ queryKey: ["admin-pick-staff"] }); },
     onError: onErr,
   });
   const updateM = useMutation({
@@ -81,6 +102,11 @@ const AdminManagement: React.FC = () => {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (mode === "convert") {
+      if (!staffPick) return showErrorToast("Pick a staff member");
+      if (!window.confirm("Convert this staff account into an admin? They will lose the teacher view and must log in again.")) return;
+      return convertM.mutate({ staffId: staffPick, adminTitle: form.adminTitle, permissions: form.permissions });
+    }
     if (form.password.length < 8) return showErrorToast("Password must be at least 8 characters");
     createM.mutate(form);
   };
@@ -96,7 +122,46 @@ const AdminManagement: React.FC = () => {
       <h1 className="text-[18px] font-semibold text-gray-800">Admin Management</h1>
 
       <form onSubmit={submit} className="border rounded-xl p-4 bg-white space-y-4">
-        <h2 className="text-[15px] font-semibold text-gray-700">Create admin account</h2>
+        <div className="flex gap-2 text-[13px]">
+          {(["new", "convert"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setMode(m)}
+              className={`px-3 py-1.5 rounded-full border font-semibold ${mode === m ? "bg-clr1 text-white border-clr1" : "bg-white text-gray-600"}`}
+            >
+              {m === "new" ? "New admin account" : "Make a staff member an admin"}
+            </button>
+          ))}
+        </div>
+        {mode === "convert" ? (
+          <div className="space-y-3">
+            <select
+              value={staffPick}
+              onChange={(e) => setStaffPick(e.target.value)}
+              className="border rounded-lg px-3 py-2 text-sm w-full bg-white"
+            >
+              <option value="">Pick a staff member…</option>
+              {staffList
+                .filter((st) => st.userId?.role !== "admin")
+                .map((st) => (
+                  <option key={st._id} value={st._id}>
+                    {st.userId?.firstName} {st.userId?.lastName} — {st.position || st.department || "Staff"}
+                  </option>
+                ))}
+            </select>
+            <input
+              placeholder="Level name (e.g. Academic Admin)"
+              value={form.adminTitle}
+              onChange={(e) => setForm({ ...form, adminTitle: e.target.value })}
+              className="border rounded-lg px-3 py-2 text-sm w-full"
+            />
+            <p className="text-[11px] text-gray-500">
+              Their existing email and password stay the same. They become an admin (no longer a teacher view) and must log in again. You can revert them to staff later.
+            </p>
+          </div>
+        ) : (
+        <>
         <div className="grid sm:grid-cols-2 gap-3">
           {([
             ["firstName", "First name"],
@@ -116,6 +181,8 @@ const AdminManagement: React.FC = () => {
             />
           ))}
         </div>
+        </>
+        )}
         <div>
           <p className="text-[13px] font-semibold text-gray-700 mb-2">What can this admin access?</p>
           <PermissionPicker areas={areas} value={form.permissions} onChange={(v) => setForm({ ...form, permissions: v })} />
@@ -125,7 +192,7 @@ const AdminManagement: React.FC = () => {
           disabled={createM.isPending}
           className="bg-clr1 text-white text-sm font-semibold px-4 py-2 rounded-lg disabled:opacity-50"
         >
-          {createM.isPending ? "Creating..." : "Create admin"}
+          {mode === "convert" ? "Convert to admin" : createM.isPending ? "Creating..." : "Create admin"}
         </button>
       </form>
 
@@ -160,6 +227,14 @@ const AdminManagement: React.FC = () => {
                 >
                   Reset password
                 </button>
+                {a.isConvertedStaff && (
+                  <button
+                    onClick={() => window.confirm("Revert this admin back to a normal staff account?") && revertM.mutate(a.id)}
+                    className="border px-3 py-1.5 rounded-lg hover:border-clr1"
+                  >
+                    Revert to staff
+                  </button>
+                )}
                 <button
                   onClick={() => updateM.mutate({ id: a.id, data: { isActive: !a.isActive } })}
                   className="border px-3 py-1.5 rounded-lg hover:border-red-400"

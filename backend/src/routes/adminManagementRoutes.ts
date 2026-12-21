@@ -7,6 +7,8 @@ import {
   createAdmin,
   updateAdmin,
   resetAdminPassword,
+  convertStaffToAdmin,
+  revertAdminToStaff,
 } from '../controllers/adminManagementController.js';
 
 const router = Router();
@@ -17,6 +19,8 @@ router.use(authenticate, authorize('admin'), requireSuperAdmin);
 router.get('/permissions', listPermissionAreas);
 router.get('/', wrap(listAdmins));
 router.post('/', wrap(createAdmin));
+router.post('/convert-staff', wrap(convertStaffToAdmin));
+router.post('/:id/revert-to-staff', wrap(revertAdminToStaff));
 router.patch('/:id', wrap(updateAdmin));
 router.post('/:id/reset-password', wrap(resetAdminPassword));
 
