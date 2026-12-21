@@ -1,10 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { getClassStudentResult, getStudentTermSummary } from "../../services/api/calls/getApis";
 import Loader from "../../shared/Loader";
 import ResultView from "../../components/dashboard/ResultView";
-import useActiveSession from "../../hooks/useActiveSession";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -80,6 +79,15 @@ function findTermSummary(
   );
 }
 
+// Published terms (record.year = first year of the session).
+const PUBLISHED_TERMS = [
+  { term: "First Term", year: 2026, label: "First Term — 2026/2027" },
+  { term: "Third Term", year: 2025, label: "Third Term — 2025/2026" },
+];
+const termLabel = (r: { term: string; year: number }) =>
+  PUBLISHED_TERMS.find((p) => p.term === r.term && p.year === r.year)?.label ??
+  `${r.term} — ${r.year}`;
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 const ResultGuardian: React.FC = () => {
@@ -87,8 +95,6 @@ const ResultGuardian: React.FC = () => {
   const navigate = useNavigate();
   const [fullReportOpen, setFullReportOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<number>(0);
-  const { activeSession } = useActiveSession();
-  const didAutoSelectTab = useRef(false);
 
   // Fetch result data
   const {
@@ -114,26 +120,16 @@ const ResultGuardian: React.FC = () => {
   });
 
   const student: StudentResultData | null = raw?.data?.data?.[0] ?? null;
-  const allRecords: AcademicRecord[] = student?.academicRecords ?? [];
+  // Only these terms are published on the portal. Newest first so the
+  // current term (First Term 2026/2027) is the default selection.
+  const allRecords: AcademicRecord[] = PUBLISHED_TERMS.map((p) =>
+    (student?.academicRecords ?? []).find(
+      (r: AcademicRecord) => r.term === p.term && r.year === p.year
+    )
+  ).filter((r): r is AcademicRecord => !!r);
   const termSummaries: TermSummary[] = termData?.data?.termSummaries ?? [];
   const { testMax, examMax } = getScoreBands(student?.class ?? "");
 
-  // Default the open tab to the current active term (e.g. Third Term,
-  // 2025/2026) rather than whichever record happens to be first in the array.
-  useEffect(() => {
-    if (didAutoSelectTab.current) return;
-    if (!activeSession || allRecords.length === 0) return;
-
-    const idx = allRecords.findIndex(
-      (r) =>
-        r.term === activeSession.term &&
-        activeSession.academicYear.split("/").some((y) => parseInt(y) === r.year)
-    );
-    setActiveTab(idx >= 0 ? idx : allRecords.length - 1);
-    didAutoSelectTab.current = true;
-  }, [activeSession, allRecords]);
-
-  // ── Loading / error states ──────────────────────────────────────────────────
   if (isResultLoading || isTermLoading) return <Loader />;
 
   if (isResultError || isTermError || !student) {
@@ -207,35 +203,25 @@ const ResultGuardian: React.FC = () => {
         </div>
       </div>
 
-      {/* Term Tabs — one tab per academic record */}
+      {/* Term selector — newest term is the default */}
       {allRecords.length > 0 && (
-        <div className="flex gap-2 mb-5 flex-wrap">
-          {allRecords.map((record, idx) => {
-            const summary = findTermSummary(record, termSummaries);
-            const owed = summary ? summary.balance > 0 : false;
-            const isActive = safeTab === idx;
-            return (
-              <button
-                key={idx}
-                onClick={() => setActiveTab(idx)}
-                className={`flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full border transition-all ${
-                  isActive
-                    ? "bg-clr1 text-white border-clr1"
-                    : "bg-white text-gray-600 border-gray-200 hover:border-clr1 hover:text-clr1"
-                }`}
-              >
-                {record.term} — {record.year}
-                {owed && (
-                  <span
-                    title="Outstanding balance — results locked"
-                    className={`text-[10px] ${isActive ? "text-yellow-200" : "text-red-500"}`}
-                  >
-                    🔒
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <div className="mb-5">
+          <select
+            value={safeTab}
+            onChange={(e) => setActiveTab(Number(e.target.value))}
+            className="text-[13px] font-semibold px-3 py-2 rounded-lg border border-gray-200 bg-white text-gray-700 focus:outline-none focus:border-clr1 cursor-pointer"
+          >
+            {allRecords.map((record, idx) => {
+              const summary = findTermSummary(record, termSummaries);
+              const owed = summary ? summary.balance > 0 : false;
+              return (
+                <option key={idx} value={idx}>
+                  {termLabel(record)}
+                  {owed ? " 🔒" : ""}
+                </option>
+              );
+            })}
+          </select>
         </div>
       )}
 
@@ -255,7 +241,7 @@ const ResultGuardian: React.FC = () => {
             </svg>
           </div>
           <p className="text-red-500 text-base font-semibold mb-1">
-            Result Locked — {activeRecord.term} {activeRecord.year}
+            Result Locked — {termLabel(activeRecord)}
           </p>
           <p className="text-gray-500 text-sm text-center max-w-xs mb-5">
             Outstanding school fees for this term must be cleared before results can be accessed.
@@ -284,7 +270,7 @@ const ResultGuardian: React.FC = () => {
         <>
           <div className="mb-3 flex items-center justify-between">
             <p className="text-[13px] text-gray-600 font-medium">
-              {activeRecord.term} &mdash; {activeRecord.year}
+              {termLabel(activeRecord)}
             </p>
             <p className="text-[11px] text-gray-400">{activeRecord.results.length} subject(s)</p>
           </div>

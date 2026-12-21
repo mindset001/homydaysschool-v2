@@ -276,6 +276,13 @@ export const getStudentResults = async (req: AuthRequest, res: Response): Promis
       return;
     }
 
+    // Default record: First Term 2026/2027, else Third Term 2025/2026.
+    // Only these two terms are published on the portal.
+    const records = student.academicRecords || [];
+    const defaultRecord =
+      records.find((r: any) => r.term === 'First Term' && r.year === 2026) ||
+      records.find((r: any) => r.term === 'Third Term' && r.year === 2025);
+
     // Format the response data
     const responseData = {
       id: student._id,
@@ -288,15 +295,13 @@ export const getStudentResults = async (req: AuthRequest, res: Response): Promis
       academicRecords: student.academicRecords || [],
       termReports: student.termReports || [],
       // For backward compatibility, also include latest results
-      results: student.academicRecords && student.academicRecords.length > 0
-        ? student.academicRecords[student.academicRecords.length - 1].results.map((r: any) => ({
-            subject: r.subject,
-            test_score: r.test || 0,
-            exam_score: r.exam || 0,
-            total: r.score || 0,
-            grade: r.grade || ''
-          }))
-        : []
+      results: (defaultRecord?.results ?? []).map((r: any) => ({
+        subject: r.subject,
+        test_score: r.test || 0,
+        exam_score: r.exam || 0,
+        total: r.score || 0,
+        grade: r.grade || ''
+      }))
     };
 
     res.json({

@@ -32,17 +32,9 @@ const ResultView: React.FC<{
 }) => {
   const queryClient = useQueryClient();
   const { testMax, examMax } = getScoreBands(classByName);
-  const currentYear = new Date().getFullYear();
-  const currentMonth = new Date().getMonth();
-  // Determine term based on month (adjust as needed for your school calendar)
-  const getCurrentTerm = () => {
-    if (currentMonth >= 0 && currentMonth <= 3) return "2nd term";
-    if (currentMonth >= 4 && currentMonth <= 8) return "1st term";
-    return "3rd term";
-  };
-  
-  const [term] = useState(getCurrentTerm());
-  const [year] = useState(currentYear);
+  // Current published term: First Term 2026/2027
+  const [term] = useState("1st term");
+  const [year] = useState(2026);
   const [isEditMode, setIsEditMode] = useState(false);
   const [editableData, setEditableData] = useState({
     schoolOpened: "",
@@ -245,7 +237,7 @@ const ResultView: React.FC<{
               <div className="mb-2 gap-10 flex flex-row justify-between items-center text-nowrap">
                 <div></div>
                 <div className="font-bold text-lg lg:text-xl">REPORT SHEET</div>
-                <div className="">2nd term</div>
+                <div className="">1st term 2026/2027</div>
               </div>
               {/* <div>
               <span className="mr-2">CLASS:</span>
