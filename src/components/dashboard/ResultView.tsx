@@ -12,6 +12,7 @@ const getScoreBands = (className: string) => {
 import { useEffect, useState } from "react";
 import { getClassStudentResult } from "../../services/api/calls/getApis";
 import { saveStudentTermReport } from "../../services/api/calls/updateApis";
+import useActiveSession from "../../hooks/useActiveSession";
 import Loader from "../../shared/Loader";
 import { toast } from "react-toastify";
 
@@ -32,9 +33,25 @@ const ResultView: React.FC<{
 }) => {
   const queryClient = useQueryClient();
   const { testMax, examMax } = getScoreBands(classByName);
-  // Current published term: First Term 2026/2027
-  const [term] = useState("1st term");
-  const [year] = useState(2026);
+  // Published terms (year = first year of the session). Newest first.
+  const PUBLISHED_TERMS = [
+    { term: "First Term", short: "1st term", year: 2026, label: "First Term — 2026/2027" },
+    { term: "Third Term", short: "3rd term", year: 2025, label: "Third Term — 2025/2026" },
+  ];
+  const { activeSession } = useActiveSession();
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  // Default to the actual active term when it is a published one, else the newest.
+  const activeIdx = activeSession
+    ? PUBLISHED_TERMS.findIndex(
+        (p) =>
+          p.term === activeSession.term &&
+          activeSession.academicYear.split("/").some((y) => parseInt(y) === p.year)
+      )
+    : -1;
+  const currentIdx = selectedIdx ?? (activeIdx >= 0 ? activeIdx : 0);
+  const selectedTerm = PUBLISHED_TERMS[currentIdx];
+  const term = selectedTerm.short;
+  const year = selectedTerm.year;
   const [isEditMode, setIsEditMode] = useState(false);
   const [editableData, setEditableData] = useState({
     schoolOpened: "",
@@ -175,7 +192,21 @@ const ResultView: React.FC<{
     );
     if (studentResultRawData?.data?.data?.[0]) {
       const data = studentResultRawData.data.data[0];
-      setStudentResultData(data);
+      // Show the scores for the selected term only
+      const rec = (data.academicRecords ?? []).find(
+        (r: any) => r.term === selectedTerm.term && r.year === selectedTerm.year
+      );
+      setStudentResultData({
+        ...data,
+        results: (rec?.results ?? []).map((r: any, i: number) => ({
+          id: i,
+          subject: r.subject,
+          test_score: r.test || 0,
+          exam_score: r.exam || 0,
+          total: r.score || 0,
+          grade: r.grade || "",
+        })),
+      });
       
       // Load term report data if available
       if (data.termReports && data.termReports.length > 0) {
@@ -218,6 +249,8 @@ const ResultView: React.FC<{
     studentResultRawData,
     term,
     year,
+    selectedTerm.term,
+    selectedTerm.year,
   ]);
 
   return (
@@ -237,7 +270,19 @@ const ResultView: React.FC<{
               <div className="mb-2 gap-10 flex flex-row justify-between items-center text-nowrap">
                 <div></div>
                 <div className="font-bold text-lg lg:text-xl">REPORT SHEET</div>
-                <div className="">1st term 2026/2027</div>
+                <div className="">
+                  <select
+                    value={currentIdx}
+                    onChange={(e) => setSelectedIdx(Number(e.target.value))}
+                    className="border rounded px-2 py-1 text-sm font-semibold bg-white cursor-pointer"
+                  >
+                    {PUBLISHED_TERMS.map((p, i) => (
+                      <option key={p.label} value={i}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               {/* <div>
               <span className="mr-2">CLASS:</span>
