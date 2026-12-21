@@ -9,6 +9,13 @@ export const register = async (req: Request, res: Response): Promise<void> => {
   try {
     const { email, password, role, firstName, lastName, phoneNumber } = req.body;
 
+    // This endpoint is public — never allow it to mint admin accounts.
+    // Admins are created by the super admin via /api/admins.
+    if (role === 'admin') {
+      res.status(403).json({ message: 'Admin accounts can only be created by the super admin' });
+      return;
+    }
+
     // Check if user already exists
     const existingUser = await User.findOne({ email });
     if (existingUser) {
@@ -111,6 +118,9 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         firstName: user.firstName,
         lastName: user.lastName,
         profileImage: user.profileImage,
+        adminLevel: user.adminLevel,
+        adminTitle: user.adminTitle,
+        permissions: user.permissions,
       },
     });
   } catch (error: any) {

@@ -20,6 +20,7 @@ import {
   clearTokens,
   clearUser,
   getRole,
+  getUser,
 } from "../../utils/authTokens";
 import useActiveSession, { ISession } from "../../hooks/useActiveSession";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -81,6 +82,8 @@ const SideNav: React.FC<SideNavProps> = ({ mobileToggle, setMobileToggle }) => {
     to: string;
     text: string;
     roles: string[];
+    perm?: string;
+    superOnly?: boolean;
   }[] = [
     {
       item: <OverviewSVG />,
@@ -100,6 +103,7 @@ const SideNav: React.FC<SideNavProps> = ({ mobileToggle, setMobileToggle }) => {
       to: role === "staff" ? "results" : "student",
       text: "Student",
       roles: ["admin", "staff"],
+      perm: "students",
     },
     {      item: <ClassSVG />,
       to: "staff",
@@ -110,12 +114,14 @@ const SideNav: React.FC<SideNavProps> = ({ mobileToggle, setMobileToggle }) => {
       to: "classes",
       text: "Class",
       roles: ["admin"],
+      perm: "classes",
     },
     {
       item: <StaffSVG />, 
       to: "staff",
       text: "Staff",
       roles: ["admin"],
+      perm: "staff",
     },
     {
       item: <SubjectsSVG />,
@@ -123,6 +129,7 @@ const SideNav: React.FC<SideNavProps> = ({ mobileToggle, setMobileToggle }) => {
       text: "Subjects",
       // only admins should see subject management
       roles: ["admin"],
+      perm: "classes",
     },
     {
       item: <CalendarSVG />,
@@ -141,6 +148,7 @@ const SideNav: React.FC<SideNavProps> = ({ mobileToggle, setMobileToggle }) => {
       to: "tuition",
       text: "Tuition",
       roles: ["admin"], //Removed staff and guardian
+      perm: "fees",
     },
     {
       item: <TimetableSVG />,
@@ -192,36 +200,42 @@ const SideNav: React.FC<SideNavProps> = ({ mobileToggle, setMobileToggle }) => {
       to: "results",
       text: "Results",
       roles: ["admin", "staff"],
+      perm: "results",
     },
     {
       item: <ChatSVG />,
       to: "contact-messages",
       text: "Enquiries",
       roles: ["admin"],
+      perm: "enrollment",
     },
     {
       item: <GuardianSVG />,
       to: "enrollment-applications",
       text: "Enrollment",
       roles: ["admin"],
+      perm: "enrollment",
     },
     {
       item: <SessionSVG />,
       to: "academic-session",
       text: "Session",
       roles: ["admin"],
+      perm: "sessions",
     },
     {
       item: <TuitionSVG />,
       to: "class-fees",
       text: "Class Fees",
       roles: ["admin"],
+      perm: "fees",
     },
     {
       item: <PromotionSVG />,
       to: "student-promotion",
       text: "Promote",
       roles: ["admin"],
+      perm: "students",
     },
     {
       item: (
@@ -233,6 +247,14 @@ const SideNav: React.FC<SideNavProps> = ({ mobileToggle, setMobileToggle }) => {
       to: "password-reset",
       text: "Reset Passwords",
       roles: ["admin"],
+      perm: "passwords",
+    },
+    {
+      item: <StaffSVG />,
+      to: "admin-management",
+      text: "Admins",
+      roles: ["admin"],
+      superOnly: true,
     },
     {
       item: (
@@ -341,6 +363,16 @@ const SideNav: React.FC<SideNavProps> = ({ mobileToggle, setMobileToggle }) => {
       <div className="navbar-route">
         {navs
           .filter((nav) => nav.roles.includes(role as string))
+          .filter((nav) => {
+            if (role !== "admin") return true;
+            let u: any = null;
+            try { u = getUser(); } catch { /* ignore */ }
+            if (nav.superOnly) return u?.adminLevel === "super";
+            if (u?.adminLevel === "limited" && nav.perm) {
+              return (u.permissions ?? []).includes(nav.perm);
+            }
+            return true;
+          })
           .map((nav, index) => (
             <NavLink
               end={nav.to === "" ? true : false}

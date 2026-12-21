@@ -65,6 +65,7 @@ const GuardianLogin = lazy(() => import("./pages/login/GuardianLogin"));
 const Overview = lazy(() => import("./pages/dashboard/Overview"));
 const Calendar = lazy(() => import("./pages/dashboard/Calendar"));
 const PasswordResetPage = lazy(() => import("./pages/dashboard/PasswordReset"));
+const AdminManagementPage = lazy(() => import("./pages/dashboard/AdminManagement"));
 const Subjects = lazy(() => import("./pages/dashboard/Subjects"));
 const Attendance = lazy(() => import("./pages/dashboard/Attendance"));
 const Assignments = lazy(() => import("./pages/dashboard/Assignments"));
@@ -173,6 +174,7 @@ const router = createBrowserRouter(
           <Route path="class-fees" element={<ClassFeesPage />} />
           <Route path="student-promotion" element={<StudentPromotionPage />} />
           <Route path="password-reset" element={<PasswordResetPage />} />
+          <Route path="admin-management" element={<AdminManagementPage />} />
           <Route path="change-password" element={<ChangePasswordPage />} />
           <Route path="guardian-result/:id" element={<ResultGuardian />} />
           <Route path="results" element={<ResultsLayout />}>

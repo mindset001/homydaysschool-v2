@@ -10,6 +10,10 @@ export interface IUser extends Document {
   profileImage?: string;
   isActive: boolean;
   refreshToken?: string;
+  // Admin levels. adminLevel undefined = legacy admin (full access, cannot manage admins).
+  adminLevel?: 'super' | 'limited';
+  adminTitle?: string;
+  permissions?: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -56,6 +60,9 @@ const userSchema = new Schema<IUser>(
     refreshToken: {
       type: String,
     },
+    adminLevel: { type: String, enum: ['super', 'limited'] },
+    adminTitle: { type: String, trim: true },
+    permissions: { type: [String], default: undefined },
   },
   {
     timestamps: true,

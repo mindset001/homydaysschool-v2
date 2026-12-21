@@ -35,6 +35,8 @@ import weeklyReviewRoutes from './routes/weeklyReviewRoutes.js';
 import contactRoutes from './routes/contactRoutes.js';
 import enrollmentRoutes from './routes/enrollmentRoutes.js';
 import classFeeRoutes from './routes/classFeeRoutes.js';
+import adminManagementRoutes from './routes/adminManagementRoutes.js';
+import { adminPermissionGuard } from './middleware/adminPermissions.js';
 
 const app: Application = express();
 
@@ -99,6 +101,9 @@ app.use('/api', (req, res, next) => {
   return validateApiKey(req, res, next);
 });
 
+// Limited-admin permission enforcement (no-op for non-admins and full admins)
+app.use('/api', adminPermissionGuard);
+
 // Routes
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', message: 'Server is running' });
@@ -109,6 +114,7 @@ app.use('/test', testRoutes);
 
 console.log('Registering routes...');
 app.use('/api/auth', authRoutes);
+app.use('/api/admins', adminManagementRoutes);
 app.use('/api/students', studentRoutes);
 app.use('/api/staff', staffRoutes);
 app.use('/api/guardians', guardianRoutes);
